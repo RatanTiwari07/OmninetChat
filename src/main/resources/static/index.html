@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chat Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+</head>
+<body>
+<h2>WebSocket Chat Test</h2>
+<select id="userId">
+    <option value="u1">Alice</option>
+    <option value="u2">Bob</option>
+    <option value="u3">Charlie</option>
+</select>
+<button onclick="connect()">Connect</button>
+<hr>
+<input type="text" id="receiverId" placeholder="Receiver ID (u1/u2/u3)">
+<input type="text" id="message" placeholder="Message">
+<button onclick="sendMessage()">Send</button>
+<hr>
+<div id="chatBox"></div>
+
+<script>
+    let stompClient = null;
+    let currentUser = null;
+
+    function connect() {
+        currentUser = document.getElementById('userId').value;
+        const socket = new SockJS('/ws');
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({"userId": currentUser}, function (frame) {
+            console.log("Connected: " + frame);
+            stompClient.subscribe('/queue/messages-' + currentUser, function (msg) {
+                const m = JSON.parse(msg.body);
+                document.getElementById("chatBox").innerHTML += `<p><b>${m.senderName}:</b> ${m.content}</p>`;
+            });
+            stompClient.send("/app/chat.fetch", {"userId": currentUser}, {});
+        });
+    }
+
+    function sendMessage() {
+        const receiver = document.getElementById('receiverId').value;
+        const content = document.getElementById('message').value;
+        stompClient.send("/app/chat.send", {}, JSON.stringify({
+            senderId: currentUser,
+            receiverId: receiver,
+            content: content
+        }));
+    }
+</script>
+</body>
+</html>
